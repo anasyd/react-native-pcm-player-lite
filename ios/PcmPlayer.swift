@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import React // <- This imports RCTPromiseResolveBlock / RCTPromiseRejectBlock
 
 @objc(PcmPlayer)
 class PcmPlayer: NSObject {
@@ -13,14 +14,20 @@ class PcmPlayer: NSObject {
   func start(sampleRate: NSNumber,
              resolve: RCTPromiseResolveBlock,
              reject: RCTPromiseRejectBlock) {
-    if isStarted { resolve(nil); return }
+    if isStarted {
+      resolve(NSNull()) // avoid 'nil requires a contextual type'
+      return
+    }
     let sr = sampleRate.doubleValue
+
     do {
       try AVAudioSession.sharedInstance().setCategory(.playback, options: [.duckOthers])
       try AVAudioSession.sharedInstance().setActive(true)
-    } catch {}
+    } catch {
+      // don't fail hard on session issues; TTS still likely works
+    }
 
-    // Use float32 format and convert from Int16 manually.
+    // Use float32 format; we’ll feed converted int16 -> float32
     fmt = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sr, channels: 1, interleaved: true)
 
     engine.attach(player)
@@ -29,7 +36,7 @@ class PcmPlayer: NSObject {
       try engine.start()
       player.play()
       isStarted = true
-      resolve(nil)
+      resolve(NSNull())
     } catch {
       reject("ERR_START", "Failed to start audio engine", error)
     }
@@ -39,6 +46,8 @@ class PcmPlayer: NSObject {
   func enqueueBase64(_ b64: NSString) {
     guard isStarted, let fmt = fmt else { return }
     guard let data = Data(base64Encoded: b64 as String) else { return }
+
+    // Convert Int16 LE -> Float32
     let count = data.count / 2
     var floats = [Float](repeating: 0, count: count)
     data.withUnsafeBytes { (ptr: UnsafeRawBufferPointer) in
@@ -47,6 +56,7 @@ class PcmPlayer: NSObject {
         floats[i] = Float(int16s[i]) / 32768.0
       }
     }
+
     let frameCount = AVAudioFrameCount(count)
     guard let buffer = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: frameCount) else { return }
     buffer.frameLength = frameCount
@@ -54,16 +64,20 @@ class PcmPlayer: NSObject {
     floats.withUnsafeBufferPointer { src in
       ch.assign(from: src.baseAddress!, count: count)
     }
+
     player.scheduleBuffer(buffer, completionHandler: nil)
   }
 
   @objc(stop:withRejecter:)
   func stop(resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {
-    if !isStarted { resolve(nil); return }
+    if !isStarted {
+      resolve(NSNull())
+      return
+    }
     player.stop()
     engine.stop()
     isStarted = false
-    resolve(nil)
+    resolve(NSNull())
   }
 
   @objc static func requiresMainQueueSetup() -> Bool { false }

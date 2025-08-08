@@ -12,6 +12,7 @@ Pod::Spec.new do |s|
   s.platforms    = { :ios => "12.0" }
   s.source_files = "ios/**/*.{swift,m}"
   s.requires_arc = true
-
+  s.swift_version = '5.0'
   s.dependency "React-Core"
+  
 end
