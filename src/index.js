@@ -15,10 +15,14 @@ const PcmPlayer = NativeModules.PcmPlayer
 
 /**
  * Start the native PCM player.
- * @param {number} sampleRate e.g., 24000
+ * @param {object|number} options Object containing configuration or sampleRate number
  */
-export function start(sampleRate = 24000) {
-  return PcmPlayer.start(sampleRate);
+export function start(options = {}) {
+  let opts = options;
+  if (typeof options === 'number') {
+    opts = { sampleRate: options };
+  }
+  return PcmPlayer.start(opts);
 }
 
 /**

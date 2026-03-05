@@ -11,17 +11,32 @@ class PcmPlayer: NSObject {
   private var isStarted = false
 
   @objc(start:withResolver:withRejecter:)
-  func start(sampleRate: NSNumber,
+  func start(options: NSDictionary,
              resolve: RCTPromiseResolveBlock,
              reject: RCTPromiseRejectBlock) {
     if isStarted {
       resolve(NSNull()) // avoid 'nil requires a contextual type'
       return
     }
-    let sr = sampleRate.doubleValue
+    let sr = options["sampleRate"] as? Double ?? 24000.0
+
+    let categoryStr = options["iosCategory"] as? String ?? "playback"
+    let categoryMap: [String: AVAudioSession.Category] = [
+      "playback": .playback,
+      "playAndRecord": .playAndRecord,
+      "record": .record,
+      "ambient": .ambient,
+      "soloAmbient": .soloAmbient,
+      "multiRoute": .multiRoute
+    ]
+    let category = categoryMap[categoryStr] ?? .playback
+
+    let defaultOpts = AVAudioSession.CategoryOptions.duckOthers.rawValue
+    let optionsInt = (options["iosCategoryOptions"] as? NSNumber)?.uintValue ?? defaultOpts
+    let categoryOptions = AVAudioSession.CategoryOptions(rawValue: optionsInt)
 
     do {
-      try AVAudioSession.sharedInstance().setCategory(.playback, options: [.duckOthers])
+      try AVAudioSession.sharedInstance().setCategory(category, options: categoryOptions)
       try AVAudioSession.sharedInstance().setActive(true)
     } catch {
       // don't fail hard on session issues; TTS still likely works
