@@ -1,0 +1,45 @@
+name: Publish to Private NPM
+on:
+  push:
+    branches:
+      - main
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+
+      - name: 'Authenticate to Google Cloud'
+        uses: 'google-github-actions/auth'
+        with:
+          credentials_json: '${{ secrets.GCP_SA_KEY }}'
+
+      - name: 'Set up Cloud SDK'
+        uses: 'google-github-actions/setup-gcloud'
+
+      - name: 'Configure NPM for Artifact Registry'
+        run: |
+          TOKEN=$(gcloud auth print-access-token)
+          npm config set //me-west1-npm.pkg.dev/vertexai-sandbox-415820/my-ops-npm/:_authToken $TOKEN
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx semantic-release
