@@ -8,10 +8,10 @@ const LINKING_ERROR =
 const PcmPlayer = NativeModules.PcmPlayer
   ? NativeModules.PcmPlayer
   : new Proxy({}, {
-      get() {
-        throw new Error(LINKING_ERROR);
-      },
-    });
+    get() {
+      throw new Error(LINKING_ERROR);
+    },
+  });
 
 /**
  * Start the native PCM player.
@@ -34,4 +34,8 @@ export function stop() {
   return PcmPlayer.stop();
 }
 
-export default { start, enqueueBase64, stop };
+export function interrupt() {
+  return PcmPlayer.interrupt();
+}
+
+export default { start, enqueueBase64, stop, interrupt };

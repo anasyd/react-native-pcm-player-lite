@@ -68,6 +68,17 @@ class PcmPlayer: NSObject {
     player.scheduleBuffer(buffer, completionHandler: nil)
   }
 
+  @objc(interrupt:withRejecter:)
+  func interrupt(resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {
+    if isStarted {
+      player.stop() // Flushes the AVAudioPlayerNode queue
+      if engine.isRunning {
+        player.play()
+      }
+    }
+    resolve(NSNull())
+  }
+
   @objc(stop:withRejecter:)
   func stop(resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {
     if !isStarted {

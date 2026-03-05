@@ -62,6 +62,21 @@ class PcmPlayerModule(reactContext: ReactApplicationContext) :
   }
 
   @ReactMethod
+  fun interrupt(promise: Promise) {
+    try {
+      queue.clear()
+      track?.let {
+        it.pause()
+        it.flush()
+        it.play() 
+      }
+      promise.resolve(null)
+    } catch (e: Exception) {
+      promise.reject("ERR_INTERRUPT", e)
+    }
+  }
+
+  @ReactMethod
   fun stop(promise: Promise) {
     try {
       playing = false
