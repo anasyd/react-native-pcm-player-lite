@@ -74,6 +74,38 @@ private final class Harness {
 }
 
 final class PcmPlaybackTests: XCTestCase {
+  func testInterruptionResumesOnlyWithPermissionAndWithoutExplicitStop() throws {
+    for (allowed, stop) in [(true, false), (false, false), (true, true)] {
+      let h = Harness()
+      try h.start(16000)
+      h.enqueue()
+      h.playback.sync {
+        h.playback.interruptionBegan()
+        h.playback.interruptionBegan()
+        h.playback.enqueue("AAA=")
+        if stop { h.playback.stop() }
+        h.playback.interruptionEnded(shouldResume: allowed)
+        h.playback.interruptionEnded(shouldResume: allowed)
+      }
+      let resumed = allowed && !stop
+      h.assertStatus(stop ? "stopped" : resumed ? "playing" : "interrupted", stop ? 0 : 2)
+      XCTAssertEqual(h.renderers.count, resumed ? 2 : 1)
+      XCTAssertEqual(h.renderers.last?.starts, [16000])
+    }
+  }
+
+  func testQueuePolicyRetainsOrderOrDiscardsDuringInterruption() throws {
+    for preserve in [true, false] {
+      let h = Harness()
+      try h.playback.sync { try h.playback.start(24000, preserve: preserve) }
+      h.enqueue("AQA=")
+      h.playback.sync { h.playback.interruptionBegan() }
+      h.enqueue("AgA=")
+      h.playback.sync { h.playback.interruptionEnded(shouldResume: true) }
+      XCTAssertEqual(h.renderers.last?.chunks, preserve ? [Data([1, 0]), Data([2, 0])] : [])
+    }
+  }
+
   func testLifecycleAndRateValidation() throws {
     let harness = Harness()
     harness.assertStatus("stopped", 0)
@@ -228,18 +260,18 @@ final class PcmPlaybackTests: XCTestCase {
     XCTAssertEqual(harness.eventTypes, ["started", "error", "started", "drained"])
   }
 
-  func testSchedulingOnStoppedEngineCleansUpAndCanRestart() throws {
-    let harness = Harness()
-    try harness.start()
-    harness.enqueue()
-    let renderer = harness.renderers[0]
-    renderer.scheduleError = PcmPlaybackError.engineStopped
-    harness.enqueue()
-    harness.assertStatus("stopped", 0)
-    XCTAssertEqual(renderer.stopped, 1)
-    XCTAssertEqual(harness.eventTypes, ["started", "error"])
-    try harness.start()
-    harness.assertStatus("idle", 0)
+  func testEngineStopsBeforeCallNotificationPreservesBothChunks() throws {
+    let h = Harness()
+    try h.start()
+    h.enqueue("AQA=")
+    h.renderers[0].scheduleError = PcmPlaybackError.engineStopped
+    h.enqueue("AgA=")
+    h.playback.sync { h.playback.interruptionBegan() }
+    h.assertStatus("interrupted", 2)
+    h.playback.sync { h.playback.interruptionEnded(shouldResume: true) }
+    h.assertStatus("playing", 2)
+    XCTAssertEqual(h.renderers[1].chunks, [Data([1, 0]), Data([2, 0])])
+    XCTAssertEqual(h.eventTypes, ["started", "interrupted", "started"])
   }
 
   func testDeinitReleasesActiveRenderer() throws {

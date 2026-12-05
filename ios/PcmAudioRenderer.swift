@@ -17,13 +17,6 @@ final class PcmAudioRenderer: PcmRendering {
 
     let notifications = NotificationCenter.default
     observers = [
-      notifications.addObserver(forName: AVAudioSession.interruptionNotification,
-                                object: session, queue: nil) { notification in
-        if notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
-          == AVAudioSession.InterruptionType.began.rawValue {
-          onFailure("Audio playback was interrupted")
-        }
-      },
       notifications.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification,
                                 object: session, queue: nil) { _ in
         onFailure("Audio media services were reset")
@@ -41,7 +34,7 @@ final class PcmAudioRenderer: PcmRendering {
     observers.append(
       notifications.addObserver(forName: .AVAudioEngineConfigurationChange,
                                 object: engine, queue: nil) { _ in
-        onFailure("Audio engine configuration changed")
+        onFailure(PcmPlaybackError.configurationChanged.localizedDescription)
       }
     )
   }

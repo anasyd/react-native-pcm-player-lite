@@ -1,5 +1,7 @@
 package com.pcmplayer
 
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
@@ -25,9 +27,9 @@ class PcmPlayerModule(reactContext: ReactApplicationContext) :
   override fun getName() = "PcmPlayer"
 
   @ReactMethod
-  fun start(sampleRate: Double, promise: Promise) =
+  fun start(sampleRate: Double, policy: String, promise: Promise) =
     resolve(promise, "ERR_START") {
-      playback.start(sampleRate)
+      playback.start(sampleRate, policy == "preserve")
       null
     }
 
@@ -105,16 +107,46 @@ class PcmPlayerModule(reactContext: ReactApplicationContext) :
       track.release()
       error("Could not initialize AudioTrack")
     }
-    return AudioTrackOutput(track, minimum * 2)
+    val manager = reactApplicationContext.getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager
+    lateinit var output: AudioTrackOutput
+    val listener = AudioManager.OnAudioFocusChangeListener { change ->
+      when (change) {
+        AudioManager.AUDIOFOCUS_GAIN -> playback.focusChanged(output, true, false)
+        AudioManager.AUDIOFOCUS_LOSS -> playback.focusChanged(output, false, true)
+        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK ->
+          playback.focusChanged(output, false, false)
+      }
+    }
+    val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+        .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+          .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+        .setWillPauseWhenDucked(true)
+        .setOnAudioFocusChangeListener(listener)
+        .build()
+      output = AudioTrackOutput(track, minimum * 2) { manager.abandonAudioFocusRequest(request) }
+      manager.requestAudioFocus(request)
+    } else {
+      output = AudioTrackOutput(track, minimum * 2) { manager.abandonAudioFocus(listener) }
+      manager.requestAudioFocus(listener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
+    }
+    if (granted != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+      track.release()
+      error("Audio focus denied")
+    }
+    return output
   }
 }
 
 private class AudioTrackOutput(
   private val track: AudioTrack,
-  private val bufferBytes: Int
+  private val bufferBytes: Int,
+  private val abandonFocus: () -> Unit
 ) : PcmOutput {
   private var needsPriming = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
   private val silence by lazy { ByteBuffer.allocate(bufferBytes) }
+
+  override fun pause() = track.pause()
 
   override fun play() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) track.setStartThresholdInFrames(1)
@@ -148,7 +180,6 @@ private class AudioTrackOutput(
     track.pause()
     track.flush()
     needsPriming = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
-    play()
   }
 
   override fun release() {
@@ -156,7 +187,7 @@ private class AudioTrackOutput(
       track.pause()
       track.flush()
     } finally {
-      track.release()
+      try { track.release() } finally { abandonFocus() }
     }
   }
 }

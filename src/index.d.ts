@@ -1,15 +1,16 @@
 export interface PcmPlayerStartOptions {
   sampleRate?: number;
   channels?: 1;
+  interruptionPolicy?: 'preserve' | 'discard';
 }
 
 export interface PcmPlayerStatus {
-  state: 'stopped' | 'playing' | 'idle';
+  state: 'interrupted' | 'stopped' | 'playing' | 'idle';
   queueDepth: number;
 }
 
 export interface PcmPlayerEvent {
-  type: 'started' | 'drained' | 'underrun' | 'error';
+  type: 'started' | 'interrupted' | 'drained' | 'underrun' | 'error';
   message?: string;
 }
 

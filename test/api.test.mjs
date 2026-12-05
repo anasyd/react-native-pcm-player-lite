@@ -80,7 +80,7 @@ test('start accepts the existing numeric overload and mono options', async t => 
   for (const [args] of cases) {
     assert.equal(await api.start(...args), undefined);
   }
-  assert.deepEqual(start.mock.calls.map(call => call.arguments), cases.map(([, rate]) => [rate]));
+  assert.deepEqual(start.mock.calls.map(call => call.arguments), cases.map(([, rate]) => [rate, 'preserve']));
 });
 
 test('start rejects invalid rates and channel counts before bridging', async t => {
@@ -91,7 +91,10 @@ test('start rejects invalid rates and channel counts before bridging', async t =
   }
   await assert.rejects(api.start({ sampleRate: 0 }), /sampleRate/);
   await assert.rejects(api.start({ channels: 2 }), /channels/);
+  await assert.rejects(api.start({ interruptionPolicy: null }), /interruptionPolicy/);
   assert.equal(start.mock.callCount(), 0);
+  await api.start({ interruptionPolicy: 'discard' });
+  assert.deepEqual(start.mock.calls[0].arguments, [24000, 'discard']);
 });
 
 test('native promise operations preserve results and failures', async t => {
@@ -102,7 +105,7 @@ test('native promise operations preserve results and failures', async t => {
     NativeModules.PcmPlayer = { [name]: native };
     assert.equal(api[name](), promise);
     assert.equal(await promise, result);
-    assert.deepEqual(native.mock.calls[0].arguments, args);
+    assert.deepEqual(native.mock.calls[0].arguments, name === 'start' ? [...args, 'preserve'] : args);
     const error = new Error('native failure');
     native.mock.mockImplementation(() => Promise.reject(error));
     await assert.rejects(api[name](), error);

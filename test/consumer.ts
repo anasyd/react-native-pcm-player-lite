@@ -24,10 +24,10 @@ async function consume() {
   player.enqueue(new ArrayBuffer(2));
 
   const status: PcmPlayerStatus = await getStatus();
-  const state: 'stopped' | 'playing' | 'idle' = (await player.getStatus()).state;
+  const state: 'interrupted' | 'stopped' | 'playing' | 'idle' = (await player.getStatus()).state;
   const depth: number = status.queueDepth;
   const listener = (event: PcmPlayerEvent) => {
-    const type: 'started' | 'drained' | 'underrun' | 'error' = event.type;
+    const type: 'started' | 'drained' | 'interrupted' | 'underrun' | 'error' = event.type;
     const message: string | undefined = event.message;
     return { type, message };
   };

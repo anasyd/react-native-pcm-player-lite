@@ -1,9 +1,35 @@
+import AVFoundation
 import Foundation
 import React
 
 @objc(PcmPlayer)
 final class PcmPlayer: RCTEventEmitter {
   private let playback = PcmPlayback(makeRenderer: PcmAudioRenderer.init)
+
+  private var interruptionObserver: NSObjectProtocol?
+
+  override init() {
+    super.init()
+    interruptionObserver = NotificationCenter.default.addObserver(
+      forName: AVAudioSession.interruptionNotification, object: AVAudioSession.sharedInstance(), queue: nil
+    ) { [weak self] note in
+      guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+            let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+      let options = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+      self?.playback.queue.async { [weak self] in
+        switch type {
+        case .began: self?.playback.interruptionBegan()
+        case .ended: self?.playback.interruptionEnded(shouldResume:
+          AVAudioSession.InterruptionOptions(rawValue: options).contains(.shouldResume))
+        @unknown default: break
+        }
+      }
+    }
+  }
+
+  deinit {
+    if let observer = interruptionObserver { NotificationCenter.default.removeObserver(observer) }
+  }
 
   override var methodQueue: DispatchQueue { playback.queue }
 
@@ -30,11 +56,11 @@ final class PcmPlayer: RCTEventEmitter {
     }
   }
 
-  @objc(start:withResolver:withRejecter:)
-  func start(sampleRate: NSNumber, resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {
+  @objc(start:policy:withResolver:withRejecter:)
+  func start(sampleRate: NSNumber, policy: String, resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {
     playback.sync {
       do {
-        try playback.start(sampleRate)
+        try playback.start(sampleRate, preserve: policy == "preserve")
         resolve(nil)
       } catch PcmPlaybackError.invalidRate {
         reject("ERR_INVALID_RATE", PcmPlaybackError.invalidRate.localizedDescription, nil)

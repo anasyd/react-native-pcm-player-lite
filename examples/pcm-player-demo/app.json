@@ -6,6 +6,7 @@
     "scheme": "pcm-player-demo",
     "newArchEnabled": false,
     "ios": {
+      "infoPlist": { "UIBackgroundModes": ["audio"] },
       "bundleIdentifier": "com.pcmplayer.demo"
     },
     "android": {
