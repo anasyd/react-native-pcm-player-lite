@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package tests and types
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm pack --dry-run
+
+  docs:
+    name: Documentation build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
+  native:
+    name: ${{ matrix.platform }} demo build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            runner: ubuntu-latest
+          - platform: ios
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: examples/pcm-player-demo
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: examples/pcm-player-demo/package-lock.json
+      - if: matrix.platform == 'android'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - if: matrix.platform == 'android'
+        uses: gradle/actions/setup-gradle@v6
+      # The demo's React Native 0.81 pins fmt 11.0.2, which fails on Xcode 26.4+.
+      - name: Select Xcode 16.4
+        if: matrix.platform == 'ios'
+        run: echo "DEVELOPER_DIR=/Applications/Xcode_16.4.app/Contents/Developer" >> "$GITHUB_ENV"
+      - name: Test iOS playback logic
+        if: matrix.platform == 'ios'
+        working-directory: .
+        run: sh tests/ios/run.sh
+      - run: npm ci
+      - name: Test demo
+        if: matrix.platform == 'android'
+        run: npm test
+      - name: Generate native project
+        run: npx expo prebuild --platform ${{ matrix.platform }} --no-install
+      - name: Build Android debug app and test playback logic
+        if: matrix.platform == 'android'
+        working-directory: examples/pcm-player-demo/android
+        run: ./gradlew :app:assembleDebug :react-native-pcm-player-lite:testDebugUnitTest
+      - name: Install iOS pods
+        if: matrix.platform == 'ios'
+        working-directory: examples/pcm-player-demo/ios
+        run: pod install
+      - name: Build iOS simulator app
+        if: matrix.platform == 'ios'
+        working-directory: examples/pcm-player-demo/ios
+        run: |
+          workspaces=( *.xcworkspace )
+          workspace="${workspaces[0]}"
+          xcodebuild -workspace "$workspace" -scheme "${workspace%.xcworkspace}" -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build
