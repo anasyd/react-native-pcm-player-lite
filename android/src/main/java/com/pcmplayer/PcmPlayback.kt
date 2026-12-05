@@ -5,6 +5,7 @@ import java.util.ArrayDeque
 import kotlin.concurrent.thread
 
 internal interface PcmOutput {
+  fun pause()
   fun play()
   fun write(buffer: ByteBuffer): Int
   fun finishPriming(): Int = 0
@@ -25,7 +26,8 @@ internal class PcmPlayback(
     var endFrame: Long? = null
   }
 
-  private class Session(val output: PcmOutput) {
+  private class Session(val output: PcmOutput, var preserve: Boolean) {
+    var interrupted = false
     val pending = ArrayDeque<Chunk>()
     val unwritten = ArrayDeque<Chunk>()
     lateinit var worker: Thread
@@ -42,14 +44,14 @@ internal class PcmPlayback(
   private var invalidated = false
 
   @Synchronized
-  fun start(rate: Double) {
+  fun start(rate: Double, preserve: Boolean = true) {
     require(rate in 8000.0..96000.0 && rate == rate.toInt().toDouble()) {
       "Sample rate must be an integer between 8000 and 96000"
     }
     synchronized(lock) {
       check(!invalidated) { "Playback module has been invalidated" }
-      if (session != null) return
-      val current = Session(createOutput(rate.toInt()))
+      session?.let { it.preserve = preserve; return }
+      val current = Session(createOutput(rate.toInt()), preserve)
       try {
         current.output.play()
         current.underruns = current.output.underrunCount()
@@ -81,6 +83,7 @@ internal class PcmPlayback(
         emit("error", "Playback has not started")
         return
       }
+      if (current.interrupted && !current.preserve) return
       if (current.pending.size == MAX_PENDING) {
         emit("error", "Playback queue is full")
         return
@@ -97,7 +100,7 @@ internal class PcmPlayback(
 
   fun status(): PcmStatus = synchronized(lock) {
     val depth = session?.pending?.size
-    PcmStatus(when (depth) {
+    PcmStatus(if (session?.interrupted == true) "interrupted" else when (depth) {
       null -> "stopped"
       0 -> "idle"
       else -> "playing"
@@ -129,15 +132,7 @@ internal class PcmPlayback(
     synchronized(lock) {
       val current = session ?: return
       try {
-        current.output.flush()
-        current.pending.clear()
-        current.unwritten.clear()
-        current.submittedFrames = 0
-        current.renderedFrames = 0
-        current.lastHead = 0
-        current.underruns = current.output.underrunCount()
-        current.reportedUnderrun = false
-        current.burstStartFrame = 0
+        clearQueue(current)
       } catch (error: Exception) {
         failedSession = current
         failure = close(current, error)
@@ -147,12 +142,53 @@ internal class PcmPlayback(
     failure?.let { throw it }
   }
 
+  private fun clearQueue(current: Session) {
+    current.output.flush()
+    if (!current.interrupted) current.output.play()
+    current.pending.clear()
+    current.unwritten.clear()
+    current.submittedFrames = 0
+    current.renderedFrames = 0
+    current.lastHead = 0
+    current.underruns = current.output.underrunCount()
+    current.reportedUnderrun = false
+    current.burstStartFrame = 0
+  }
+
+  @Synchronized
+  fun focusChanged(output: PcmOutput, gained: Boolean, permanent: Boolean) {
+    val current = synchronized(lock) { session } ?: return
+    if (current.output !== output) return
+    if (permanent) {
+      stop()
+      emit("error", "Audio focus lost. Start playback again to continue.")
+      return
+    }
+    synchronized(lock) {
+      if (session !== current || current.interrupted == !gained) return
+      try {
+        current.interrupted = !gained
+        if (gained) {
+          current.output.play()
+          lock.notifyAll()
+        } else {
+          current.output.pause()
+          if (!current.preserve) clearQueue(current)
+        }
+        emit(if (gained) "started" else "interrupted", null)
+      } catch (failure: Exception) {
+        if (session === current) close(current, failure)
+        emit("error", failure.message)
+      }
+    }
+  }
+
   private fun runWorker(current: Session) {
     while (true) {
       synchronized(lock) {
         if (session !== current) return
         try {
-          if (current.pending.isEmpty()) {
+          if (current.interrupted || current.pending.isEmpty()) {
             lock.wait()
           } else {
             updateProgress(current)

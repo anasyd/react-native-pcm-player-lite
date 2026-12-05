@@ -18,7 +18,11 @@ final class PcmPlayback {
   private var renderer: PcmRendering?
   private var sessionID: UUID?
   private var sampleRate: Double?
-  private var pending = Set<UUID>()
+  private var engineRecoveryID: UUID?
+  private var interruptedRate: Double?
+  private var preserveQueue = true
+  private var retained: [Data] = []
+  private var pending: [(id: UUID, data: Data)] = []
 
   var emit: ((String, String?) -> Void)?
 
@@ -38,14 +42,17 @@ final class PcmPlayback {
     return try queue.sync(execute: body)
   }
 
-  func start(_ rate: NSNumber) throws {
+  func start(_ rate: NSNumber, preserve: Bool = true) throws {
     let value = rate.doubleValue
     guard CFGetTypeID(rate) != CFBooleanGetTypeID(),
           (8000...96000).contains(value), value.rounded() == value else {
       throw PcmPlaybackError.invalidRate
     }
+    preserveQueue = preserve
     guard sampleRate != value else { return }
 
+    let previousInterruption = interruptedRate
+    let restore = interruptedRate == value && preserve ? retained : []
     stop()
     let nextRenderer = makeRenderer()
     let id = UUID()
@@ -54,27 +61,37 @@ final class PcmPlayback {
       try nextRenderer.start(sampleRate: value) { [weak self] message in
         callbackQueue.async { [weak self] in
           guard let self = self, self.sessionID == id else { return }
-          self.stop()
-          self.emit?("error", message)
+          if message == PcmPlaybackError.configurationChanged.localizedDescription {
+            self.engineInterrupted()
+          } else {
+            self.stop()
+            self.emit?("error", message)
+          }
         }
       }
     } catch {
       nextRenderer.stop()
+      interruptedRate = previousInterruption
+      retained = restore
       throw error
     }
     renderer = nextRenderer
     sessionID = id
     sampleRate = value
     emit?("started", nil)
+    for data in restore {
+      guard sessionID == id else { break }
+      schedule(data, on: nextRenderer)
+    }
   }
 
   func enqueue(_ base64: String) {
-    guard !base64.isEmpty else { return }
-    guard let renderer = renderer else {
+    guard !base64.isEmpty, interruptedRate == nil || preserveQueue else { return }
+    guard renderer != nil || interruptedRate != nil else {
       emit?("error", "PCM player is stopped")
       return
     }
-    guard pending.count < Self.maximumPendingChunks else {
+    guard pending.count + retained.count < Self.maximumPendingChunks else {
       emit?("error", "PCM queue is full")
       return
     }
@@ -83,33 +100,77 @@ final class PcmPlayback {
       return
     }
 
+    if let renderer = renderer {
+      schedule(data, on: renderer)
+    } else {
+      retained.append(data)
+    }
+  }
+
+  private func schedule(_ data: Data, on renderer: PcmRendering) {
     let chunkID = UUID()
     let callbackQueue = queue
-    pending.insert(chunkID)
+    pending.append((chunkID, data))
     do {
       try renderer.schedule(data) { [weak self] in
         callbackQueue.async { [weak self] in
-          guard let self = self, self.pending.remove(chunkID) != nil else { return }
+          guard let self = self, let index = self.pending.firstIndex(where: { $0.id == chunkID }) else { return }
+          self.pending.remove(at: index)
           if self.pending.isEmpty {
             self.emit?("drained", nil)
           }
         }
       }
     } catch PcmPlaybackError.engineStopped {
-      stop()
-      emit?("error", PcmPlaybackError.engineStopped.localizedDescription)
+      engineInterrupted()
     } catch {
-      pending.remove(chunkID)
+      pending.removeAll { $0.id == chunkID }
       emit?("error", error.localizedDescription)
     }
   }
 
   func flush() {
+    retained.removeAll()
     pending.removeAll()
     renderer?.flush()
   }
 
+  // The engine can stop before AVAudioSession delivers the interruption notification.
+  private func engineInterrupted() {
+    interruptionBegan()
+    let id = UUID()
+    engineRecoveryID = id
+    queue.asyncAfter(deadline: .now() + .milliseconds(500)) { [weak self] in
+      guard let self = self, self.engineRecoveryID == id else { return }
+      self.interruptionEnded(shouldResume: true)
+    }
+  }
+
+  func interruptionBegan() {
+    engineRecoveryID = nil
+    guard let rate = sampleRate else { return }
+    let saved = preserveQueue ? pending.map { $0.data } : []
+    stop()
+    retained = saved
+    interruptedRate = rate
+    emit?("interrupted", nil)
+  }
+
+  func interruptionEnded(shouldResume: Bool) {
+    engineRecoveryID = nil
+    guard let rate = interruptedRate else { return }
+    guard shouldResume else {
+      emit?("error", "Playback requires a manual restart after interruption")
+      return
+    }
+    do { try start(NSNumber(value: rate), preserve: preserveQueue) }
+    catch { emit?("error", error.localizedDescription) }
+  }
+
   func stop() {
+    engineRecoveryID = nil
+    retained.removeAll()
+    interruptedRate = nil
     pending.removeAll()
     sessionID = nil
     sampleRate = nil
@@ -119,14 +180,15 @@ final class PcmPlayback {
   }
 
   var status: [String: Any] {
-    let state = renderer == nil ? "stopped" : (pending.isEmpty ? "idle" : "playing")
-    return ["state": state, "queueDepth": pending.count]
+    let state = interruptedRate != nil ? "interrupted" : renderer == nil ? "stopped" : (pending.isEmpty ? "idle" : "playing")
+    return ["state": state, "queueDepth": pending.count + retained.count]
   }
 }
 
 enum PcmPlaybackError: LocalizedError {
   case invalidRate
   case bufferAllocation
+  case configurationChanged
   case engineStopped
 
   var errorDescription: String? {
@@ -135,6 +197,8 @@ enum PcmPlaybackError: LocalizedError {
       return "Sample rate must be an integer from 8000 to 96000 Hz"
     case .bufferAllocation:
       return "Failed to allocate a PCM audio buffer"
+    case .configurationChanged:
+      return "Audio engine configuration changed"
     case .engineStopped:
       return "PCM audio engine stopped"
     }

@@ -5,23 +5,23 @@ Install from your React Native app directory. If you use Expo, follow the [Expo 
 ## Install the npm release
 
 ```bash
-npm install react-native-pcm-player-lite@0.1.3
+npm install react-native-pcm-player-lite
 ```
 
-Version 0.1.3 exposes `start`, `enqueueBase64`, and `stop`. See the [released API](api.md#released-api-013).
+Version 0.1.3 exposes `start`, `enqueueBase64`, and `stop`. See the [0.2.0 playback API](api.md#playback-api) for additional controls.
 
-## Install an unreleased checkout
+## Install a local checkout
 
-To test the expanded API, use a checkout that contains the unreleased JavaScript and native changes. Pack that checkout from the repository root:
+To test local changes, pack the checkout from the repository root:
 
 ```bash
 npm pack
 ```
 
-Install the generated tarball from your app directory. If the checkout still declares version 0.1.3, the tarball has this name:
+Install the generated tarball from your app directory. For version 0.2.0, run:
 
 ```bash
-npm install /path/to/checkout/react-native-pcm-player-lite-0.1.3.tgz
+npm install /path/to/checkout/react-native-pcm-player-lite-0.2.0.tgz
 ```
 
 Repack and reinstall after changing the checkout. The tarball's contents determine which API you have, even if its version matches the npm release.

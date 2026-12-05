@@ -11,4 +11,4 @@ Play a stream of signed 16-bit little-endian PCM in a React Native app. Each chu
 2. [Play a test tone](first-playback.md) to check playback without a server.
 3. [Connect a WebSocket stream](recipes/websocket.md) when your server can send PCM chunks.
 
-The npm release is **0.1.3**. The [API reference](api.md) labels the expanded API as **unreleased**. If you use Expo, follow the [development build guide](expo.md).
+The [API reference](api.md) covers 0.2.0 and lists the methods available in 0.1.3. If you use Expo, follow the [development build guide](expo.md).

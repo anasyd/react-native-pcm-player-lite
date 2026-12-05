@@ -6,7 +6,7 @@ Pod::Spec.new do |s|
   s.version      = package["version"]
   s.summary      = package["description"]
   s.license      = { :type => "MIT" }
-  s.author       = { "Your Name" => "you@example.com" }
+  s.author       = package["author"]
   s.homepage     = package["repository"]["url"]
   s.source       = { :git => package["repository"]["url"], :tag => "v#{s.version}" }
   s.platforms    = { :ios => "12.0" }

@@ -23,6 +23,8 @@ class PcmPlaybackTest {
     val writes = LinkedBlockingQueue<Int>()
     val workers = LinkedBlockingQueue<Thread>()
 
+    override fun pause() = Unit
+
     override fun play() {
       check(!failPlay) { "play failed" }
     }
@@ -67,6 +69,25 @@ class PcmPlaybackTest {
     decode = { Base64.getDecoder().decode(it) },
     emit = { type, message -> events.offer(type to message) }
   )
+
+  @Test
+  fun transientFocusUsesSelectedQueuePolicy() {
+    for (preserve in listOf(true, false)) {
+      output = Output()
+      player.start(24000.0, preserve)
+      player.enqueueBase64(encoded(11))
+      player.focusChanged(output, false, false)
+      player.enqueueBase64(encoded(22))
+      assertEquals(PcmStatus("interrupted", if (preserve) 2 else 0), player.status())
+      output.writable = true
+      player.focusChanged(output, true, false)
+      if (preserve) {
+        assertEquals(11, output.writes.poll(2, TimeUnit.SECONDS))
+        assertEquals(22, output.writes.poll(2, TimeUnit.SECONDS))
+      } else assertEquals(PcmStatus("idle", 0), player.status())
+      player.stop()
+    }
+  }
 
   @After
   fun cleanup() = player.stop()

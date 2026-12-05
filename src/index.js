@@ -12,7 +12,7 @@ function getNativePlayer() {
       "The package 'react-native-pcm-player-lite' doesn't seem to be linked. Make sure: \n\n" +
       (Platform.OS === 'ios' ? "- You have run 'pod install'\n" : '') +
       '- You rebuilt the app after installing the package\n' +
-      '- You are not using Expo managed workflow (bare/with autolinking is fine)\n',
+      '- For Expo, use a development build and rebuild after installation. Expo Go does not include this module.\n',
     );
   }
   return player;
@@ -44,17 +44,22 @@ function encodeBase64(bytes) {
 export function start(config = DEFAULT_SAMPLE_RATE) {
   const player = getNativePlayer();
   let sampleRate = config;
+  let interruptionPolicy = 'preserve';
   if (config !== null && typeof config === 'object') {
     const { sampleRate: rate = DEFAULT_SAMPLE_RATE, channels = 1 } = config;
     if (channels !== 1) {
       return Promise.reject(new RangeError('Only mono PCM is supported. Set channels to 1.'));
+    }
+    interruptionPolicy = config.interruptionPolicy === undefined ? 'preserve' : config.interruptionPolicy;
+    if (!['preserve', 'discard'].includes(interruptionPolicy)) {
+      return Promise.reject(new RangeError('interruptionPolicy must be preserve or discard.'));
     }
     sampleRate = rate;
   }
   if (!Number.isInteger(sampleRate) || sampleRate < 8000 || sampleRate > 96000) {
     return Promise.reject(new RangeError('sampleRate must be an integer from 8000 to 96000 Hz.'));
   }
-  return player.start(sampleRate);
+  return player.start(sampleRate, interruptionPolicy);
 }
 
 /** Enqueue base64-encoded 16-bit little-endian PCM (mono). */

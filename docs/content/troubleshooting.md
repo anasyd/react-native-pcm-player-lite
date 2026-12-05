@@ -17,7 +17,7 @@ Compare the producer's sample rate with the value passed to `start`. Check mono 
 
 ## Audio stutters or falls behind
 
-Start with [20–40 ms chunks](buffering.md) and check arrival timing for long gaps or bursts. On the unreleased API, check `queueDepth` for backlog and, on supported Android devices, subscribe to `underrun` to investigate gaps. If the queue fills, reduce the burst size or pace the producer.
+Start with [20–40 ms chunks](buffering.md) and check arrival timing for long gaps or bursts. On the 0.2.0 API, check `queueDepth` for backlog and, on supported Android devices, subscribe to `underrun` to investigate gaps. If the queue fills, reduce the burst size or pace the producer.
 
 ## A method is missing
 
