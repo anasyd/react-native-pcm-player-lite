@@ -1,84 +1,74 @@
 import Foundation
-import AVFoundation
-import React // <- This imports RCTPromiseResolveBlock / RCTPromiseRejectBlock
+import React
 
 @objc(PcmPlayer)
-class PcmPlayer: NSObject {
+final class PcmPlayer: RCTEventEmitter {
+  private let playback = PcmPlayback(makeRenderer: PcmAudioRenderer.init)
 
-  private let engine = AVAudioEngine()
-  private let player = AVAudioPlayerNode()
-  private var fmt: AVAudioFormat?
-  private var isStarted = false
+  override var methodQueue: DispatchQueue { playback.queue }
+
+  override func supportedEvents() -> [String]! { ["PcmPlayerEvent"] }
+
+  override func startObserving() {
+    playback.sync {
+      playback.emit = { [weak self] type, message in
+        var body = ["type": type]
+        body["message"] = message
+        self?.sendEvent(withName: "PcmPlayerEvent", body: body)
+      }
+    }
+  }
+
+  override func stopObserving() {
+    playback.sync { playback.emit = nil }
+  }
+
+  override func invalidate() {
+    playback.sync {
+      super.invalidate()
+      playback.stop()
+    }
+  }
 
   @objc(start:withResolver:withRejecter:)
-  func start(sampleRate: NSNumber,
-             resolve: RCTPromiseResolveBlock,
-             reject: RCTPromiseRejectBlock) {
-    if isStarted {
-      resolve(NSNull()) // avoid 'nil requires a contextual type'
-      return
-    }
-    let sr = sampleRate.doubleValue
-
-    do {
-      try AVAudioSession.sharedInstance().setCategory(.playback, options: [.duckOthers])
-      try AVAudioSession.sharedInstance().setActive(true)
-    } catch {
-      // don't fail hard on session issues; TTS still likely works
-    }
-
-    // Use float32 format; we’ll feed converted int16 -> float32
-    fmt = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sr, channels: 1, interleaved: true)
-
-    engine.attach(player)
-    engine.connect(player, to: engine.mainMixerNode, format: fmt)
-    do {
-      try engine.start()
-      player.play()
-      isStarted = true
-      resolve(NSNull())
-    } catch {
-      reject("ERR_START", "Failed to start audio engine", error)
+  func start(sampleRate: NSNumber, resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {
+    playback.sync {
+      do {
+        try playback.start(sampleRate)
+        resolve(nil)
+      } catch PcmPlaybackError.invalidRate {
+        reject("ERR_INVALID_RATE", PcmPlaybackError.invalidRate.localizedDescription, nil)
+      } catch {
+        reject("ERR_START", "Failed to start PCM playback", error)
+      }
     }
   }
 
   @objc(enqueueBase64:)
-  func enqueueBase64(_ b64: NSString) {
-    guard isStarted, let fmt = fmt else { return }
-    guard let data = Data(base64Encoded: b64 as String) else { return }
-
-    // Convert Int16 LE -> Float32
-    let count = data.count / 2
-    var floats = [Float](repeating: 0, count: count)
-    data.withUnsafeBytes { (ptr: UnsafeRawBufferPointer) in
-      let int16s = ptr.bindMemory(to: Int16.self)
-      for i in 0..<count {
-        floats[i] = Float(int16s[i]) / 32768.0
-      }
-    }
-
-    let frameCount = AVAudioFrameCount(count)
-    guard let buffer = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: frameCount) else { return }
-    buffer.frameLength = frameCount
-    let ch = buffer.floatChannelData![0]
-    floats.withUnsafeBufferPointer { src in
-      ch.assign(from: src.baseAddress!, count: count)
-    }
-
-    player.scheduleBuffer(buffer, completionHandler: nil)
+  func enqueueBase64(_ base64: String) {
+    playback.sync { playback.enqueue(base64) }
   }
 
   @objc(stop:withRejecter:)
   func stop(resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {
-    if !isStarted {
-      resolve(NSNull())
-      return
+    playback.sync {
+      playback.stop()
+      resolve(nil)
     }
-    player.stop()
-    engine.stop()
-    isStarted = false
-    resolve(NSNull())
   }
 
-  @objc static func requiresMainQueueSetup() -> Bool { false }
+  @objc(flush:withRejecter:)
+  func flush(resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {
+    playback.sync {
+      playback.flush()
+      resolve(nil)
+    }
+  }
+
+  @objc(getStatus:withRejecter:)
+  func getStatus(resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {
+    playback.sync { resolve(playback.status) }
+  }
+
+  @objc override static func requiresMainQueueSetup() -> Bool { false }
 }
