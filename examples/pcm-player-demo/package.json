@@ -10,7 +10,7 @@
     "test": "node --test"
   },
   "dependencies": {
-    "expo": "~54.0.38",
+    "expo": "~58.1.1",
     "expo-dev-client": "~6.0.21",
     "react": "19.1.0",
     "react-native": "0.81.5",
