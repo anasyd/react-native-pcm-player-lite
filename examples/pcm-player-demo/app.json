@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "PCM Player Demo",
+    "slug": "pcm-player-demo",
+    "version": "1.0.0",
+    "scheme": "pcm-player-demo",
+    "newArchEnabled": false,
+    "ios": {
+      "bundleIdentifier": "com.pcmplayer.demo"
+    },
+    "android": {
+      "package": "com.pcmplayer.demo"
+    }
+  }
+}
