@@ -15,6 +15,7 @@ plugins {
 }
 
 android {
+    namespace "com.pcmplayer"
     compileSdkVersion 34
 
     defaultConfig {
@@ -39,6 +40,7 @@ repositories {
 }
 
 dependencies {
+  testImplementation "junit:junit:4.13.2"
   implementation "com.facebook.react:react-android"
   implementation "org.jetbrains.kotlin:kotlin-stdlib:1.8.22"
 }
