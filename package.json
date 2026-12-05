@@ -34,5 +34,12 @@
   "peerDependencies": {
     "react": ">=18.0.0",
     "react-native": ">=0.71.0"
+  },
+  "scripts": {
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --experimental-test-coverage --test-coverage-include=src/index.js --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 test/api.test.mjs",
+    "typecheck": "tsc -p test/tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3"
   }
 }
