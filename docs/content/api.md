@@ -6,7 +6,7 @@ Both versions accept signed 16-bit little-endian mono PCM. Each chunk must conta
 import PCM from 'react-native-pcm-player-lite';
 ```
 
-## Released API (0.1.3)
+## Legacy API (0.1.3)
 
 | Method | Returns | Behavior |
 | --- | --- | --- |
@@ -14,9 +14,9 @@ import PCM from 'react-native-pcm-player-lite';
 | `enqueueBase64(chunk: string)` | `void` | Sends a base64 string containing raw PCM bytes. |
 | `stop()` | `Promise<void>` | Stops playback and releases resources. Use after the audio finishes, or to cut playback short. |
 
-## Unreleased API
+## Playback API
 
-[Install a checkout](installation.md#install-an-unreleased-checkout) containing the expanded implementation to use these methods. All sample rates are in Hz.
+These methods require version 0.2.0. All sample rates are in Hz.
 
 | Method | Returns | Behavior |
 | --- | --- | --- |

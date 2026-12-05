@@ -1,6 +1,6 @@
 # Interrupt and replace an utterance
 
-When a user cancels a response or starts speaking over it, stop the producer from sending stale audio and clear any audio waiting in the player. This example uses the [unreleased API](../api.md#unreleased-api). It assumes your app assigns a unique ID to each utterance and receives that ID alongside every audio chunk.
+When a user cancels a response or starts speaking over it, stop the producer from sending stale audio and clear any audio waiting in the player. This example uses the [0.2.0 API](../api.md#playback-api). It assumes your app assigns a unique ID to each utterance and receives that ID alongside every audio chunk.
 
 ```ts
 import PCM from 'react-native-pcm-player-lite';

@@ -38,6 +38,6 @@ export async function openPcmStream(url: string) {
 
 Pass your server's `wss://` URL to `openPcmStream`. Call and await the returned cleanup function when the app leaves the player or the user cancels. If your server closes the connection after sending the final chunk, let queued audio finish before calling cleanup.
 
-If the protocol also sends JSON control messages, parse and validate messages according to that protocol and pass only the audio field to the player. With the [unreleased API](../api.md#unreleased-api), you can set `socket.binaryType = 'arraybuffer'` and forward binary audio messages with `PCM.enqueue(data)` after checking that `data instanceof ArrayBuffer`.
+If the protocol also sends JSON control messages, parse and validate messages according to that protocol and pass only the audio field to the player. With the [0.2.0 API](../api.md#playback-api), you can set `socket.binaryType = 'arraybuffer'` and forward binary audio messages with `PCM.enqueue(data)` after checking that `data instanceof ArrayBuffer`.
 
 If playback stutters when messages arrive in bursts, tune [buffering and pacing](../buffering.md).

@@ -1,6 +1,6 @@
 # Play your first PCM audio
 
-Play a generated 440 Hz tone in your app to check the native installation and PCM format without a network connection. This tutorial works with npm version 0.1.3 and the unreleased checkout.
+Play a generated 440 Hz tone in your app to check the native installation and PCM format without a network connection. This tutorial works with versions 0.1.3 and 0.2.0.
 
 1. [Install the package and rebuild](installation.md).
 2. Save this component as `App.tsx` in a test app, or render it from an existing screen.
@@ -84,4 +84,4 @@ Play a generated 440 Hz tone in your app to check the native installation and PC
 
 3. Open the rebuilt app and tap **Play test tone**. You should hear a short tone. Tap **Stop** to release the player after playback.
 
-If you hear silence, see [troubleshooting](troubleshooting.md#the-player-starts-but-you-hear-silence). For a standalone offline demo, look for `examples/pcm-player-demo` in a checkout that includes the unreleased demo.
+If you hear silence, see [troubleshooting](troubleshooting.md#the-player-starts-but-you-hear-silence). For a standalone offline demo, look for `examples/pcm-player-demo` in the 0.2.0 source tree.

@@ -6,10 +6,10 @@ Use a development build to include the player's native code in your Expo app. Ex
 
    ```bash
    npx expo install expo-dev-client
-   npm install react-native-pcm-player-lite@0.1.3
+   npm install react-native-pcm-player-lite
    ```
 
-   For unreleased features, [install a local tarball](installation.md#install-an-unreleased-checkout) in place of the npm release.
+   To test local changes, [install a local tarball](installation.md#install-a-local-checkout) in place of the npm release.
 
 2. Build and run the app for your target platform:
 

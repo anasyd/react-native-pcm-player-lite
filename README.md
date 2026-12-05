@@ -7,7 +7,7 @@ Play streaming signed 16-bit little-endian mono PCM in a React Native app. Provi
 1. Install the published package.
 
    ```sh
-   npm install react-native-pcm-player-lite@0.1.3
+   npm install react-native-pcm-player-lite
    ```
 
 2. Rebuild the native app. For iOS, run `pod install` in your app's `ios` directory first. For Expo, use a [development build](docs/content/expo.md).
@@ -29,9 +29,23 @@ Play streaming signed 16-bit little-endian mono PCM in a React Native app. Provi
    }
    ```
 
+### Binary audio in 0.2.0
+
+After starting the player, forward each chunk of mono PCM16 bytes. When the user interrupts, stop forwarding the old stream before clearing its queued audio.
+
+```ts
+function onBinaryChunk(bytes: Uint8Array) {
+  PCM.enqueue(bytes);
+}
+
+async function discardQueuedAudio() {
+  await PCM.flush();
+}
+```
+
 ## Documentation
 
-Read the [documentation overview](docs/content/index.md), [first-playback tutorial](docs/content/first-playback.md), or [API reference](docs/content/api.md). The docs distinguish the npm release from the unreleased checkout.
+Read the [documentation overview](docs/content/index.md), [first-playback tutorial](docs/content/first-playback.md), or [API reference](docs/content/api.md).
 
 To run the Docusaurus site locally with Node.js 20 or later:
 

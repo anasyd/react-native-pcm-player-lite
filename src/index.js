@@ -12,7 +12,7 @@ function getNativePlayer() {
       "The package 'react-native-pcm-player-lite' doesn't seem to be linked. Make sure: \n\n" +
       (Platform.OS === 'ios' ? "- You have run 'pod install'\n" : '') +
       '- You rebuilt the app after installing the package\n' +
-      '- You are not using Expo managed workflow (bare/with autolinking is fine)\n',
+      '- For Expo, use a development build and rebuild after installation. Expo Go does not include this module.\n',
     );
   }
   return player;
