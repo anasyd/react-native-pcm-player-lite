@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "target": "ES2020",
+    "strict": true,
+    "noEmit": true,
+    "types": [],
+    "paths": {
+      "react-native-pcm-player-lite": [".."]
+    }
+  },
+  "include": ["consumer.ts"]
+}
