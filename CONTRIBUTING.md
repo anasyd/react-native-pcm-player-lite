@@ -14,12 +14,12 @@ The package tests stub the React Native bridge, so the root install only needs t
 ## Build the documentation
 
 ```sh
-cd website
+cd docs
 npm ci
 npm run build
 ```
 
-Run `npm start` from `website/` to preview changes locally.
+Run `npm start` from `docs/` to preview changes locally.
 
 ## Verify native playback
 

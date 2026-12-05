@@ -10,7 +10,7 @@ Play streaming signed 16-bit little-endian mono PCM in a React Native app. Provi
    npm install react-native-pcm-player-lite@0.1.3
    ```
 
-2. Rebuild the native app. For iOS, run `pod install` in your app's `ios` directory first. For Expo, use a [development build](website/docs/expo.md).
+2. Rebuild the native app. For iOS, run `pod install` in your app's `ios` directory first. For Expo, use a [development build](docs/content/expo.md).
 3. Start playback before forwarding audio chunks. Call `stopPlayback()` after playback finishes or when the user cancels.
 
    ```ts
@@ -31,17 +31,17 @@ Play streaming signed 16-bit little-endian mono PCM in a React Native app. Provi
 
 ## Documentation
 
-Read the [documentation overview](website/docs/index.md), [first-playback tutorial](website/docs/first-playback.md), or [API reference](website/docs/api.md). The docs distinguish the npm release from the unreleased checkout.
+Read the [documentation overview](docs/content/index.md), [first-playback tutorial](docs/content/first-playback.md), or [API reference](docs/content/api.md). The docs distinguish the npm release from the unreleased checkout.
 
 To run the Docusaurus site locally with Node.js 20 or later:
 
 ```sh
-cd website
+cd docs
 npm ci
 npm start
 ```
 
-Run `npm run build` from `website/` to build the static site into `website/build/`.
+Run `npm run build` from `docs/` to build the static site into `docs/build/`.
 
 ## Expo demo
 

@@ -14,7 +14,7 @@ module.exports = {
     [
       'classic',
       {
-        docs: {routeBasePath: '/', sidebarPath: './sidebars.js'},
+        docs: {path: 'content', routeBasePath: '/', sidebarPath: './sidebars.js'},
         blog: false,
       },
     ],

@@ -3,7 +3,7 @@ updates:
   - package-ecosystem: npm
     directories:
       - /
-      - /website
+      - /docs
       - /examples/pcm-player-demo
     schedule:
       interval: weekly
