@@ -57,7 +57,7 @@ jobs:
           - platform: android
             runner: ubuntu-latest
           - platform: ios
-            runner: macos-15
+            runner: macos-26
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     defaults:
@@ -77,10 +77,6 @@ jobs:
           java-version: 17
       - if: matrix.platform == 'android'
         uses: gradle/actions/setup-gradle@v6
-      # The demo's React Native 0.81 pins fmt 11.0.2, which fails on Xcode 26.4+.
-      - name: Select Xcode 16.4
-        if: matrix.platform == 'ios'
-        run: echo "DEVELOPER_DIR=/Applications/Xcode_16.4.app/Contents/Developer" >> "$GITHUB_ENV"
       - name: Test iOS playback logic
         if: matrix.platform == 'ios'
         working-directory: .
