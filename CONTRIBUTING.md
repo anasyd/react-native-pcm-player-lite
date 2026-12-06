@@ -23,7 +23,7 @@ Run `npm start` from `docs/` to preview changes locally.
 
 ## Verify native playback
 
-Follow the [demo setup](examples/pcm-player-demo/README.md) to build an Expo development client. Android requires Java 17 and the Android SDK. Use Xcode 16.4 and CocoaPods to match the iOS CI build.
+Follow the [demo setup](examples/pcm-player-demo/README.md) to build an Expo development client. Android requires Java 17 and the Android SDK. Use Xcode and CocoaPods on macOS 26 to match the iOS CI environment.
 
 Run `sh tests/ios/run.sh` from the repository root to test iOS playback logic. After generating the Android demo project, run `./gradlew :react-native-pcm-player-lite:testDebugUnitTest` from `examples/pcm-player-demo/android/` to test Android playback logic.
 

@@ -4,7 +4,6 @@
     "slug": "pcm-player-demo",
     "version": "1.0.0",
     "scheme": "pcm-player-demo",
-    "newArchEnabled": false,
     "ios": {
       "infoPlist": { "UIBackgroundModes": ["audio"] },
       "bundleIdentifier": "com.pcmplayer.demo"

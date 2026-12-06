@@ -4,7 +4,7 @@ This Expo development build plays a generated 440 Hz tone at 24 kHz. The fixture
 
 ## Run locally
 
-Use Node.js 22 or newer and install Xcode with an iOS simulator and CocoaPods for iOS, or Android Studio with an emulator and JDK 17 for Android. The demo uses Expo SDK 54 with the legacy React Native architecture for the native player.
+Use Node.js 24.3 or newer and install Xcode with an iOS simulator and CocoaPods for iOS, or Android Studio with an emulator and JDK 17 for Android. The demo uses Expo SDK 58 with React Native 0.88.
 
 Use a checkout that includes the player API and its iOS or Android implementation for your target platform. The demo requires `enqueue`, `flush`, `getStatus`, and `addListener` in addition to `start` and `stop`. The app links the package at the repository root via `file:../..`. Install from this directory with npm's default symlink behavior.
 
